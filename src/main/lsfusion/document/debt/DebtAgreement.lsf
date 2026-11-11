@@ -15,6 +15,7 @@ nameCurrnecy 'Валюта' (Agreement d) = name(currency(d));
 shortNameCurrency 'Валюта (сокр.)' (Agreement p) = shortName(currency(p));
 
 inCurrency 'В валюте' (Agreement a) = inCurrency(contract(a));
+shortNameEquivalentCurrency 'Валюта эквивалента' (Agreement a) = shortNameEquivalentCurrency(contract(a));
 sumCurrency 'Стоимость в валюте' = DATA NUMERIC[16,5](Agreement);
 
 sumCurrency(Agreement a) += round2(sumCurrency(a));
@@ -22,7 +23,7 @@ currency(Agreement a) += currency(a);
 inCurrency(Agreement a) += inCurrency(a);
 
 WHEN LOCAL SETCHANGED (sumCurrency(Agreement c)) AND inCurrency(c) AND NOT CHANGED (sum(c)) DO {
-    sum(c) <- round2(sumCurrency(c) / OVERRIDE (rateOn(defaultTypeExchange(), currency(c), date(c))), 1);
+    sum(c) <- round2(sumCurrency(c) / OVERRIDE (rateOn(typeExchange(contract(c)), currency(c), date(c))), 1);
 }
 
 addDebt 'Добавить' (Agreement a) {
@@ -88,7 +89,7 @@ EXTEND FORM contract PROPERTIES READONLY paid(d) AFTER sum(d);
 EXTEND FORM debtsPlan PROPERTIES READONLY paid(d) AFTER sum(d);
 
 EXTEND FORM agreement
-    PROPERTIES shortNameCurrency(o) READONLY, sumCurrency(o) SHOWIF inCurrency(o), createFullDebt(o)
+    PROPERTIES shortNameCurrency(o) READONLY, shortNameEquivalentCurrency(o) READONLY SHOWIF inCurrency(o), sumCurrency(o) SHOWIF inCurrency(o), createFullDebt(o)
     OBJECTS d = Debt
     PROPERTIES (d) date, sumCurrency SHOWIF inCurrency(contract(o)), sum, paid, note, problem
     PROPERTIES addDebt(o) DRAW d TOOLBAR 
@@ -106,6 +107,7 @@ DESIGN agreement {
                 horizontal = TRUE;
                 MOVE PROPERTY (sum(o));
                 MOVE PROPERTY (shortNameCurrency(o));
+                MOVE PROPERTY (shortNameEquivalentCurrency(o));
                 MOVE PROPERTY (sumCurrency(o));
                 MOVE PROPERTY (createFullDebt(o));
             }

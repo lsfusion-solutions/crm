@@ -66,10 +66,22 @@ sidCurrency 'Валюта (сокр.)' (Contract p) = sid(currency(p));
 inCurrency 'В валюте' = DATA BOOLEAN (Contract);
 sumCurrency 'Стоимость в валюте' = DATA NUMERIC[16,5](Contract);
 
+// Валюта, в которой задаются суммы "в валюте" (эквивалент). Если не задана - валюта типа обмена по умолчанию
+dataEquivalentCurrency = DATA Currency (Contract);
+shortNameEquivalentCurrency 'Валюта эквивалента' (Contract c) = shortName(OVERRIDE dataEquivalentCurrency(c), currency(defaultTypeExchange()) IF c IS Contract);
+
+CONSTRAINT dataEquivalentCurrency(Contract c) AND NOT defaultTypeExchange(dataEquivalentCurrency(c)) CHECKED BY dataEquivalentCurrency[Contract]
+    MESSAGE 'Для валюты эквивалента не задан тип обмена';
+
+// Тип обмена, по которому суммы "в валюте" пересчитываются в валюту договора
+typeExchange (Contract c) = (IF dataEquivalentCurrency(c) AND NOT dataEquivalentCurrency(c) = currency(defaultTypeExchange())
+                                THEN defaultTypeExchange(dataEquivalentCurrency(c))
+                                ELSE defaultTypeExchange()) IF c IS Contract;
+
 currency(Contract c) <- defaultCurrency() WHEN SET(c IS Contract);
 
-WHEN LOCAL (SETCHANGED (sumCurrency(Contract c)) OR CHANGED (currency(c))) AND inCurrency(c) AND sumCurrency(c) AND NOT CHANGED (sum(c)) DO {
-    sum(c) <- round2(sumCurrency(c) / OVERRIDE (rateOn(defaultTypeExchange(), currency(c), date(c))), 1);
+WHEN LOCAL (SETCHANGED (sumCurrency(Contract c)) OR CHANGED (currency(c)) OR CHANGED (dataEquivalentCurrency(c))) AND inCurrency(c) AND sumCurrency(c) AND NOT CHANGED (sum(c)) DO {
+    sum(c) <- round2(sumCurrency(c) / OVERRIDE (rateOn(typeExchange(c), currency(c), date(c))), 1);
 }
 
 CLASS ContractType 'Тип договора' : Type;
@@ -191,7 +203,7 @@ FORM contract 'Договор'
     OBJECTS o = Contract PANEL
     PROPERTIES(o) id, nameCustomer READONLY, nameLegalEntity, nameCompany, number, date, name, sum, nameType, nameGroup, nameSendingWay, 
                   dateSigningCompany, dateSending, dateSigningCustomer, dateReceiving, dateTo, dateClosing, note, text, terms,
-                  inCurrency, shortNameCurrency, sumCurrency SHOWIF inCurrency(o), 
+                  inCurrency, shortNameCurrency, shortNameEquivalentCurrency SHOWIF inCurrency(o), sumCurrency SHOWIF inCurrency(o),
                   nameNumerator, series, nameAuthorisedPersonLegalEntity, nameAuthorisedPersonCompany,
                   authorisedDocumentLegalEntity, authorisedDocumentCompany
     

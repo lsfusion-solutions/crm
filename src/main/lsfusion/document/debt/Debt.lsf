@@ -36,8 +36,8 @@ dateCurrency 'Дата курса' (Debt d) = OVERRIDE dataDateCurrency(d), date
 
 sumCurrency 'Сумма в валюте' (Debt p) = DATA NUMERIC[16,5](Debt);
 
-WHEN LOCAL (SETCHANGED (sumCurrency(Debt d)) OR CHANGED (currency(d)) OR SETCHANGED(dateCurrency(d))) AND NOT CHANGED (sum(d)) AND sumCurrency(d) DO {
-    sum(d) <- round2(sumCurrency(d) / OVERRIDE (rateOn(defaultTypeExchange(), currency(d), dateCurrency(d))), 1);
+WHEN LOCAL (SETCHANGED (sumCurrency(Debt d)) OR CHANGED (currency(d)) OR CHANGED (dataEquivalentCurrency(contract(d))) OR SETCHANGED(dateCurrency(d))) AND NOT CHANGED (sum(d)) AND sumCurrency(d) DO {
+    sum(d) <- round2(sumCurrency(d) / OVERRIDE (rateOn(typeExchange(contract(d)), currency(d), dateCurrency(d))), 1);
 }
 
 act = DATA Act (Debt);
@@ -184,6 +184,7 @@ DESIGN contract {
                     MOVE PROPERTY (sum(o));
                     MOVE PROPERTY (shortNameCurrency(o));
                     MOVE PROPERTY (inCurrency(o));
+                    MOVE PROPERTY (shortNameEquivalentCurrency(o));
                     MOVE PROPERTY (sumCurrency(o));
                     MOVE PROPERTY (createFullDebt(o));
                 }
@@ -254,7 +255,7 @@ NAVIGATOR {
 recalcCurrencyDebts 'Пересчитать валютные задолженности' () {
     FOR [GROUP SUM 1 IF inCurrency(contract(Debt d)) AND date(d) >= currentDate() AND sumCurrency(d) BY contract(d)](Contract c) DO NEWSESSION {
         FOR date(Debt d) >= currentDate() AND sumCurrency(d) AND contract(d) = c DO
-            sum(d) <- round2(sumCurrency(d) / OVERRIDE (rateOn(defaultTypeExchange(), currency(d), dateCurrency(d))), 1);
+            sum(d) <- round2(sumCurrency(d) / OVERRIDE (rateOn(typeExchange(c), currency(d), dateCurrency(d))), 1);
         APPLY;
     } 
 } CONFIRM;
